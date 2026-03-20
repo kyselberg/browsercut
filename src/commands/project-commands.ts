@@ -70,6 +70,7 @@ export class UpdateProjectSettingsCommand implements Command {
   }
 
   async undo(): Promise<void> {
+    if (Object.keys(this.previousValues).length === 0) return // execute() was never called
     await dbUpdateProject(this.projectId, this.previousValues as Partial<Omit<Project, 'id' | 'created_at' | 'updated_at'>>)
     patchProject(this.previousValues)
   }

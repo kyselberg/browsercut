@@ -2,6 +2,7 @@ import { generateId } from '../lib/id'
 import {
   createTrack as dbCreateTrack,
   deleteTrack as dbDeleteTrack,
+  restoreTrack,
 } from '../db/queries/track-queries'
 import { addTrack, removeTrack, projectStore } from '../stores/project-store'
 import type { Command } from './command'
@@ -62,7 +63,7 @@ export class DeleteTrackCommand implements Command {
 
   async undo(): Promise<void> {
     if (!this.deletedTrack) return
-    await dbCreateTrack(this.deletedTrack)
+    await restoreTrack(this.deletedTrack)
     addTrack(this.deletedTrack)
   }
 }

@@ -44,17 +44,19 @@ export class CommandHistory {
   }
 
   async undo(): Promise<void> {
-    const command = this.undoStack.pop()
+    const command = this.undoStack[this.undoStack.length - 1]
     if (!command) return
-    await command.undo()
+    await command.undo()       // if throws, stack unchanged
+    this.undoStack.pop()       // only pop on success
     this.redoStack.push(command)
     this.updateSignals()
   }
 
   async redo(): Promise<void> {
-    const command = this.redoStack.pop()
+    const command = this.redoStack[this.redoStack.length - 1]
     if (!command) return
-    await command.execute()
+    await command.execute()    // if throws, stack unchanged
+    this.redoStack.pop()       // only pop on success
     this.undoStack.push(command)
     this.updateSignals()
   }

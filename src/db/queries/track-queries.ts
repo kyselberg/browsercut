@@ -90,6 +90,30 @@ export async function deleteTrack(id: string): Promise<void> {
 }
 
 /**
+ * Restore a deleted track with its original order_index.
+ * Used by undo operations. Uses INSERT with explicit order_index.
+ */
+export async function restoreTrack(track: Track): Promise<void> {
+  const client = getDbClient()
+  await client.run(
+    `INSERT INTO tracks (id, project_id, type, name, order_index, muted, locked, solo, volume, height_px)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      track.id,
+      track.project_id,
+      track.type,
+      track.name,
+      track.order_index,
+      track.muted ? 1 : 0,
+      track.locked ? 1 : 0,
+      track.solo ? 1 : 0,
+      track.volume,
+      track.height_px,
+    ]
+  )
+}
+
+/**
  * Reorder tracks by setting order_index based on the position in the trackIds array.
  */
 export async function reorderTracks(trackIds: string[]): Promise<void> {

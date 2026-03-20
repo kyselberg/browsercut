@@ -24,8 +24,18 @@ export class CompoundCommand implements Command {
   ) {}
 
   async execute(): Promise<void> {
-    for (const cmd of this.commands) {
-      await cmd.execute()
+    const executed: Command[] = []
+    try {
+      for (const cmd of this.commands) {
+        await cmd.execute()
+        executed.push(cmd)
+      }
+    } catch (err) {
+      // Rollback already-executed commands in reverse order
+      for (const cmd of [...executed].reverse()) {
+        try { await cmd.undo() } catch { /* best-effort rollback */ }
+      }
+      throw err
     }
   }
 

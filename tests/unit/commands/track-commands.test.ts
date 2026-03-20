@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('../../../src/db/queries/track-queries', () => ({
   createTrack: vi.fn(),
   deleteTrack: vi.fn(),
+  restoreTrack: vi.fn(),
 }))
 
 // Mock store functions
@@ -20,7 +21,7 @@ vi.mock('../../../src/lib/id', () => ({
   generateId: vi.fn(() => 'test-id-123'),
 }))
 
-import { createTrack as dbCreateTrack, deleteTrack as dbDeleteTrack } from '../../../src/db/queries/track-queries'
+import { createTrack as dbCreateTrack, deleteTrack as dbDeleteTrack, restoreTrack as dbRestoreTrack } from '../../../src/db/queries/track-queries'
 import { addTrack, removeTrack, projectStore } from '../../../src/stores/project-store'
 import { AddTrackCommand, DeleteTrackCommand } from '../../../src/commands/track-commands'
 import type { Track } from '../../../src/db/types'
@@ -127,6 +128,7 @@ describe('DeleteTrackCommand', () => {
     vi.clearAllMocks()
     vi.mocked(dbDeleteTrack).mockResolvedValue(undefined)
     vi.mocked(dbCreateTrack).mockResolvedValue(existingTrack)
+    vi.mocked(dbRestoreTrack).mockResolvedValue(undefined)
     // Set up projectStore.tracks with the track to delete
     ;(projectStore as { tracks: Track[] }).tracks = [existingTrack]
   })
@@ -142,7 +144,7 @@ describe('DeleteTrackCommand', () => {
 
     // After execute, undo should be able to recreate
     await cmd.undo()
-    expect(dbCreateTrack).toHaveBeenCalledWith(existingTrack)
+    expect(dbRestoreTrack).toHaveBeenCalledWith(existingTrack)
   })
 
   it('execute calls deleteTrack with the trackId', async () => {
@@ -161,13 +163,13 @@ describe('DeleteTrackCommand', () => {
     expect(removeTrack).toHaveBeenCalledWith('track-abc')
   })
 
-  it('undo calls createTrack with the captured track data', async () => {
+  it('undo calls restoreTrack with the captured track data', async () => {
     const cmd = new DeleteTrackCommand('track-abc')
     await cmd.execute()
     await cmd.undo()
 
-    expect(dbCreateTrack).toHaveBeenCalledOnce()
-    expect(dbCreateTrack).toHaveBeenCalledWith(existingTrack)
+    expect(dbRestoreTrack).toHaveBeenCalledOnce()
+    expect(dbRestoreTrack).toHaveBeenCalledWith(existingTrack)
   })
 
   it('undo calls addTrack with the captured track data', async () => {
@@ -184,7 +186,7 @@ describe('DeleteTrackCommand', () => {
     // No execute — deletedTrack is null
     await cmd.undo()
 
-    expect(dbCreateTrack).not.toHaveBeenCalled()
+    expect(dbRestoreTrack).not.toHaveBeenCalled()
     expect(addTrack).not.toHaveBeenCalled()
   })
 
@@ -199,7 +201,7 @@ describe('DeleteTrackCommand', () => {
 
     // undo should do nothing since track was not found
     await cmd.undo()
-    expect(dbCreateTrack).not.toHaveBeenCalled()
+    expect(dbRestoreTrack).not.toHaveBeenCalled()
     expect(addTrack).not.toHaveBeenCalled()
   })
 })

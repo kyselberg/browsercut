@@ -122,6 +122,27 @@ describe('CommandHistory', () => {
     expect(history.redoDescription()).toBeNull()
   })
 
+  it('undo leaves stack unchanged if command.undo throws', async () => {
+    const cmd = makeCommand('action')
+    vi.mocked(cmd.undo).mockRejectedValueOnce(new Error('undo failed'))
+    await history.execute(cmd)
+    await expect(history.undo()).rejects.toThrow('undo failed')
+    // Stack should be unchanged: still can undo, cannot redo
+    expect(history.canUndo()).toBe(true)
+    expect(history.canRedo()).toBe(false)
+  })
+
+  it('redo leaves stack unchanged if command.execute throws', async () => {
+    const cmd = makeCommand('action')
+    await history.execute(cmd)
+    await history.undo()
+    vi.mocked(cmd.execute).mockRejectedValueOnce(new Error('redo failed'))
+    await expect(history.redo()).rejects.toThrow('redo failed')
+    // Stack should be unchanged: can redo, cannot undo
+    expect(history.canRedo()).toBe(true)
+    expect(history.canUndo()).toBe(false)
+  })
+
   it('caps undo stack at MAX_HISTORY (100)', async () => {
     for (let i = 0; i < 105; i++) {
       await history.execute(makeCommand(`cmd-${i}`))
@@ -180,5 +201,22 @@ describe('CompoundCommand', () => {
 
     await history.undo()
     expect(order).toEqual(['exec-a', 'exec-b', 'undo-b', 'undo-a'])
+  })
+
+  it('rolls back already-executed commands when one fails', async () => {
+    const order: string[] = []
+    const cmd1 = makeCommand('a', () => order.push('exec-a'), () => order.push('undo-a'))
+    const cmd2: Command = {
+      description: 'failing',
+      execute: vi.fn(async () => { throw new Error('cmd2 failed') }),
+      undo: vi.fn(async () => { order.push('undo-failing') }),
+    }
+    const cmd3 = makeCommand('c', () => order.push('exec-c'), () => order.push('undo-c'))
+
+    const compound = new CompoundCommand('compound', [cmd1, cmd2, cmd3])
+    await expect(compound.execute()).rejects.toThrow('cmd2 failed')
+
+    // cmd1 should have been rolled back; cmd3 was never executed
+    expect(order).toEqual(['exec-a', 'undo-a'])
   })
 })
