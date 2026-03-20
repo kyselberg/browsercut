@@ -17,7 +17,10 @@ export class CreateProjectCommand implements Command {
   readonly description = 'Create project'
   private projectId: string
 
-  constructor(private readonly name: string) {
+  private readonly name: string
+
+  constructor(name: string) {
+    this.name = name
     this.projectId = generateId()
   }
 
@@ -53,10 +56,13 @@ export class UpdateProjectSettingsCommand implements Command {
   readonly description = 'Update project settings'
   private previousValues: Partial<Project> = {}
 
-  constructor(
-    private readonly projectId: string,
-    private readonly updates: Partial<Omit<Project, 'id' | 'created_at' | 'updated_at'>>,
-  ) {}
+  private readonly projectId: string
+  private readonly updates: Partial<Omit<Project, 'id' | 'created_at' | 'updated_at'>>
+
+  constructor(projectId: string, updates: Partial<Omit<Project, 'id' | 'created_at' | 'updated_at'>>) {
+    this.projectId = projectId
+    this.updates = updates
+  }
 
   async execute(): Promise<void> {
     // Capture before state
@@ -86,7 +92,11 @@ export class UpdateProjectSettingsCommand implements Command {
 export class DeleteProjectCommand implements Command {
   readonly description = 'Delete project'
 
-  constructor(private readonly projectId: string) {}
+  private readonly projectId: string
+
+  constructor(projectId: string) {
+    this.projectId = projectId
+  }
 
   async execute(): Promise<void> {
     // 1. Delete from SQLite (CASCADE deletes tracks, clips, media_files)

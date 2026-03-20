@@ -18,10 +18,13 @@ export interface Command {
  * All commands execute in order; undo reverses in reverse order.
  */
 export class CompoundCommand implements Command {
-  constructor(
-    public readonly description: string,
-    private readonly commands: Command[],
-  ) {}
+  public readonly description: string
+  private readonly commands: Command[]
+
+  constructor(description: string, commands: Command[]) {
+    this.description = description
+    this.commands = commands
+  }
 
   async execute(): Promise<void> {
     const executed: Command[] = []

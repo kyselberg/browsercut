@@ -15,11 +15,14 @@ export class AddTrackCommand implements Command {
   readonly description: string
   private trackId: string
 
-  constructor(
-    private readonly projectId: string,
-    private readonly type: 'video' | 'audio',
-    private readonly name: string,
-  ) {
+  private readonly projectId: string
+  private readonly type: 'video' | 'audio'
+  private readonly name: string
+
+  constructor(projectId: string, type: 'video' | 'audio', name: string) {
+    this.projectId = projectId
+    this.type = type
+    this.name = name
     this.description = `Add ${type} track`
     this.trackId = generateId()
   }
@@ -52,7 +55,11 @@ export class DeleteTrackCommand implements Command {
   readonly description = 'Delete track'
   private deletedTrack: Track | null = null
 
-  constructor(private readonly trackId: string) {}
+  private readonly trackId: string
+
+  constructor(trackId: string) {
+    this.trackId = trackId
+  }
 
   async execute(): Promise<void> {
     // Capture before state

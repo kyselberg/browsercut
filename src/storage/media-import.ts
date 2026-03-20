@@ -183,8 +183,7 @@ async function probeWithMp4box(
     const mp4Buffer = buffer as ArrayBuffer & { fileStart: number }
     mp4Buffer.fileStart = 0
 
-    // @ts-expect-error — mp4box expects MP4BoxBuffer but plain ArrayBuffer with fileStart works at runtime
-    mp4File.appendBuffer(mp4Buffer)
+    mp4File.appendBuffer(mp4Buffer as Parameters<typeof mp4File.appendBuffer>[0])
     mp4File.flush()
   })
 }

@@ -58,7 +58,7 @@ export async function writeFile(
   const dir = await getDirectoryHandle(dirSegments, true)
   const fileHandle = await dir.getFileHandle(fileName, { create: true })
   const writable = await fileHandle.createWritable()
-  await writable.write(data)
+  await writable.write(data as FileSystemWriteChunkType)
   await writable.close()
 }
 
@@ -137,7 +137,7 @@ export async function listFiles(dirPath: string): Promise<string[]> {
   try {
     const dir = await getDirectoryHandle(segments, false)
     const names: string[] = []
-    for await (const [name, handle] of dir) {
+    for await (const [name, handle] of dir as unknown as AsyncIterable<[string, FileSystemHandle]>) {
       if (handle.kind === 'file') {
         const prefix = segments.length > 0 ? segments.join('/') + '/' : ''
         names.push(prefix + name)

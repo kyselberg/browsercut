@@ -22,11 +22,13 @@ export class ImportMediaCommand implements Command {
   readonly description = 'Import media'
   private mediaFileId: string | null = null
   private opfsPath: string | null = null
+  private readonly file: File
+  private readonly projectId: string
 
-  constructor(
-    private readonly file: File,
-    private readonly projectId: string,
-  ) {}
+  constructor(file: File, projectId: string) {
+    this.file = file
+    this.projectId = projectId
+  }
 
   async execute(): Promise<void> {
     // 1. Import file (OPFS copy + probe)
@@ -102,7 +104,11 @@ export class DeleteMediaCommand implements Command {
   readonly description = 'Delete media'
   private deletedMedia: MediaFile | null = null
 
-  constructor(private readonly mediaFileId: string) {}
+  private readonly mediaFileId: string
+
+  constructor(mediaFileId: string) {
+    this.mediaFileId = mediaFileId
+  }
 
   async execute(): Promise<void> {
     // Capture before state

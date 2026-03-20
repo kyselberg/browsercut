@@ -15,6 +15,7 @@
 import { expose } from 'comlink'
 import * as SQLite from 'wa-sqlite'
 import SQLiteFactory from 'wa-sqlite/dist/wa-sqlite.mjs'
+// @ts-ignore — no type declarations for AccessHandlePoolVFS
 import { AccessHandlePoolVFS } from 'wa-sqlite/src/examples/AccessHandlePoolVFS.js'
 import type { DbWorkerMessage } from '../worker-types/db-types.ts'
 
@@ -45,7 +46,7 @@ function postMsg(msg: DbWorkerMessage): void {
 // Main initialisation
 // ---------------------------------------------------------------------------
 
-let sqlite3: SQLite.SQLiteAPI
+let sqlite3: SQLiteAPI
 let db: number | null = null
 
 async function init(): Promise<void> {
@@ -105,20 +106,20 @@ const service: DbWorkerService = {
       const result = await sqlite3.execWithParams(
         db!,
         sql,
-        params as SQLite.SQLiteCompatibleType[],
+        params as SQLiteCompatibleType[],
       )
-      result.rows.forEach((row) => {
+      result.rows.forEach((row: Array<SQLiteCompatibleType | null>) => {
         const obj: Record<string, unknown> = {}
-        result.columns.forEach((col, i) => {
+        result.columns.forEach((col: string, i: number) => {
           obj[col] = row[i]
         })
         rows.push(obj)
       })
     } else {
       // No params — use the simpler exec with callback.
-      await sqlite3.exec(db!, sql, (row, columns) => {
+      await sqlite3.exec(db!, sql, (row: Array<SQLiteCompatibleType | null>, columns: string[]) => {
         const obj: Record<string, unknown> = {}
-        columns.forEach((col, i) => {
+        columns.forEach((col: string, i: number) => {
           obj[col] = row[i]
         })
         rows.push(obj)
@@ -129,7 +130,7 @@ const service: DbWorkerService = {
   },
 
   async run(sql: string, params?: unknown[]): Promise<number> {
-    await sqlite3.run(db!, sql, params as SQLite.SQLiteCompatibleType[] | undefined)
+    await sqlite3.run(db!, sql, params as SQLiteCompatibleType[] | undefined)
     return sqlite3.changes(db!)
   },
 
