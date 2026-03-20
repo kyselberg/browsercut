@@ -81,6 +81,10 @@ describe('mapRange', () => {
   it('maps to a different output range', () => {
     expect(mapRange(5, 0, 10, 100, 200)).toBe(150)
   })
+
+  it('throws when inMin equals inMax', () => {
+    expect(() => mapRange(5, 10, 10, 0, 100)).toThrow()
+  })
 })
 
 describe('roundTo', () => {
@@ -99,5 +103,9 @@ describe('roundTo', () => {
   it('rounds to nearest multiple of 10', () => {
     expect(roundTo(14, 10)).toBe(10)
     expect(roundTo(15, 10)).toBe(20)
+  })
+
+  it('throws when multiple is zero', () => {
+    expect(() => roundTo(10, 0)).toThrow()
   })
 })

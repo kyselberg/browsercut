@@ -12,7 +12,10 @@ export const AAC_CODECS = {
   HE: 'mp4a.40.5',
 } as const
 
-/** Check if a video codec config is supported by WebCodecs */
+/**
+ * Check if a video codec config is supported by WebCodecs.
+ * Returns `false` on error or if the WebCodecs API is unavailable, rather than throwing.
+ */
 export async function isVideoConfigSupported(config: VideoDecoderConfig): Promise<boolean> {
   if (typeof VideoDecoder === 'undefined') {
     return false
@@ -25,7 +28,10 @@ export async function isVideoConfigSupported(config: VideoDecoderConfig): Promis
   }
 }
 
-/** Check if an audio codec config is supported by WebCodecs */
+/**
+ * Check if an audio codec config is supported by WebCodecs.
+ * Returns `false` on error or if the WebCodecs API is unavailable, rather than throwing.
+ */
 export async function isAudioConfigSupported(config: AudioDecoderConfig): Promise<boolean> {
   if (typeof AudioDecoder === 'undefined') {
     return false
@@ -38,7 +44,10 @@ export async function isAudioConfigSupported(config: AudioDecoderConfig): Promis
   }
 }
 
-/** Get supported H.264 profiles */
+/**
+ * Get all H.264 profiles supported by WebCodecs on this platform.
+ * Returns `false` on error (via `isVideoConfigSupported`) rather than throwing.
+ */
 export async function getSupportedH264Profiles(): Promise<string[]> {
   const profiles = Object.values(H264_CODECS)
   const supported: string[] = []

@@ -25,6 +25,7 @@ export function usToFrame(us: number, fpsNum: number, fpsDen: number): number {
 
 /** Format microseconds as HH:MM:SS:FF timecode */
 export function usToTimecode(us: number, fpsNum: number, fpsDen: number): string {
+  if (us < 0 || !isFinite(us)) throw new Error('usToTimecode: us must be a non-negative finite number')
   const totalFrames = Math.floor((us * fpsNum) / (fpsDen * 1_000_000))
   const fps = Math.round(fpsNum / fpsDen)
   const frames = totalFrames % fps

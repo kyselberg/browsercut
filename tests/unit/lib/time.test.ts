@@ -99,6 +99,10 @@ describe('usToTimecode', () => {
   it('formats 90 frames at 30fps as 00:00:03:00', () => {
     expect(usToTimecode(3_000_000, 30, 1)).toBe('00:00:03:00')
   })
+
+  it('throws for negative us in usToTimecode', () => {
+    expect(() => usToTimecode(-1000, 30, 1)).toThrow()
+  })
 })
 
 describe('timecodeToUs', () => {
