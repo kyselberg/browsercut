@@ -4,6 +4,7 @@ import {
   updateProject as dbUpdateProject,
   deleteProject as dbDeleteProject,
 } from '../db/queries/project-queries'
+import { deleteDirectory } from '../storage/opfs'
 import { clearProject, patchProject, projectStore } from '../stores/project-store'
 import { setCurrentProjectId, setCurrentView } from '../stores/ui-store'
 import type { Command } from './command'
@@ -73,5 +74,34 @@ export class UpdateProjectSettingsCommand implements Command {
     if (Object.keys(this.previousValues).length === 0) return // execute() was never called
     await dbUpdateProject(this.projectId, this.previousValues as Partial<Omit<Project, 'id' | 'created_at' | 'updated_at'>>)
     patchProject(this.previousValues)
+  }
+}
+
+/**
+ * Delete a project and all its data.
+ *
+ * Undo is NOT supported (too complex — would need to restore all OPFS files).
+ * Calling undo() throws an error.
+ */
+export class DeleteProjectCommand implements Command {
+  readonly description = 'Delete project'
+
+  constructor(private readonly projectId: string) {}
+
+  async execute(): Promise<void> {
+    // 1. Delete from SQLite (CASCADE deletes tracks, clips, media_files)
+    await dbDeleteProject(this.projectId)
+
+    // 2. Delete all OPFS files for this project
+    await deleteDirectory(`projects/${this.projectId}`)
+
+    // 3. Clear store and navigate back
+    clearProject()
+    setCurrentProjectId(null)
+    setCurrentView('projects')
+  }
+
+  async undo(): Promise<void> {
+    throw new Error('DeleteProjectCommand: undo is not supported')
   }
 }
