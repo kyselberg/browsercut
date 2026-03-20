@@ -121,7 +121,17 @@ export async function importMediaFile(file: File, projectId: string): Promise<Me
  * Checks common frame rates first; falls back to a simple integer approximation.
  */
 export function fpsToRational(fps: number): { fpsNum: number; fpsDen: number } {
-  // Common NTSC-style rates use 1001 denominator
+  // Exact integer rates — checked first so that e.g. 24 is not swallowed by the
+  // 23.976 NTSC candidate when the wider tolerance is in effect.
+  const intRates = [24, 25, 30, 48, 50, 60, 120]
+  for (const rate of intRates) {
+    if (Math.abs(fps - rate) < 0.01) {
+      return { fpsNum: rate, fpsDen: 1 }
+    }
+  }
+
+  // Common NTSC-style rates use 1001 denominator.
+  // Tolerance is ±0.05 so that rounded values like 23.98 map to 24000/1001.
   const ntscCandidates: Array<{ target: number; num: number; den: number }> = [
     { target: 23.976, num: 24000, den: 1001 },
     { target: 29.97, num: 30000, den: 1001 },
@@ -130,16 +140,8 @@ export function fpsToRational(fps: number): { fpsNum: number; fpsDen: number } {
   ]
 
   for (const { target, num, den } of ntscCandidates) {
-    if (Math.abs(fps - target) < 0.01) {
+    if (Math.abs(fps - target) < 0.05) {
       return { fpsNum: num, fpsDen: den }
-    }
-  }
-
-  // Exact integer rates
-  const intRates = [24, 25, 30, 48, 50, 60, 120]
-  for (const rate of intRates) {
-    if (Math.abs(fps - rate) < 0.01) {
-      return { fpsNum: rate, fpsDen: 1 }
     }
   }
 
@@ -152,16 +154,22 @@ export function fpsToRational(fps: number): { fpsNum: number; fpsDen: number } {
  */
 async function probeWithMp4box(
   buffer: ArrayBuffer,
-  _filename: string,
+  filename: string,
 ): Promise<Partial<MediaMetadata>> {
   return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error(`mp4box probe timed out for: ${filename}`))
+    }, 10_000)
+
     const mp4File = createFile()
 
     mp4File.onError = (e: unknown) => {
+      clearTimeout(timeout)
       reject(new Error(`mp4box error: ${String(e)}`))
     }
 
     mp4File.onReady = (info: Movie) => {
+      clearTimeout(timeout)
       try {
         const result = extractMetadataFromInfo(info)
         resolve(result)
@@ -187,7 +195,7 @@ async function probeWithMp4box(
 function extractMetadataFromInfo(info: Movie): Partial<MediaMetadata> {
   // Duration in microseconds: info.duration is in timescale units
   const durationUs =
-    info.duration != null && info.timescale
+    typeof info.duration === 'number' && info.timescale
       ? Math.round((info.duration / info.timescale) * 1_000_000)
       : null
 
@@ -272,11 +280,13 @@ async function probeWithVideoElement(file: File): Promise<Partial<MediaMetadata>
         height: video.videoHeight || null,
       }
       URL.revokeObjectURL(url)
+      video.src = ''
       resolve(result)
     }
 
     video.onerror = () => {
       URL.revokeObjectURL(url)
+      video.src = ''
       reject(new Error(`Could not load video metadata for ${file.name}`))
     }
 
