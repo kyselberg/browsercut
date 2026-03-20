@@ -34,30 +34,44 @@ export class ImportMediaCommand implements Command {
     this.mediaFileId = metadata.id
     this.opfsPath = metadata.opfsPath
 
-    // 2. Insert into SQLite — convert MediaMetadata to MediaFile (without has_waveform/has_thumbnails)
-    const mediaFileInput: Omit<MediaFile, 'has_waveform' | 'has_thumbnails'> = {
-      id: metadata.id,
-      project_id: this.projectId,
-      filename: metadata.filename,
-      opfs_path: metadata.opfsPath,
-      mime_type: metadata.mimeType,
-      file_size: metadata.fileSize,
-      duration_us: metadata.durationUs,
-      width: metadata.width,
-      height: metadata.height,
-      fps_num: metadata.fpsNum,
-      fps_den: metadata.fpsDen,
-      video_codec: metadata.videoCodec,
-      audio_codec: metadata.audioCodec,
-      sample_rate: metadata.sampleRate,
-      channels: metadata.channels,
-      probe_json: metadata.probeJson,
-      imported_at: Date.now(),
-    }
-    const mediaFile = await insertMediaFile(mediaFileInput)
+    // 2 & 3. Insert to SQLite + patch store, with OPFS cleanup on failure
+    try {
+      // 2. Insert into SQLite — convert MediaMetadata to MediaFile (without has_waveform/has_thumbnails)
+      const mediaFileInput: Omit<MediaFile, 'has_waveform' | 'has_thumbnails'> = {
+        id: metadata.id,
+        project_id: this.projectId,
+        filename: metadata.filename,
+        opfs_path: metadata.opfsPath,
+        mime_type: metadata.mimeType,
+        file_size: metadata.fileSize,
+        duration_us: metadata.durationUs,
+        width: metadata.width,
+        height: metadata.height,
+        fps_num: metadata.fpsNum,
+        fps_den: metadata.fpsDen,
+        video_codec: metadata.videoCodec,
+        audio_codec: metadata.audioCodec,
+        sample_rate: metadata.sampleRate,
+        channels: metadata.channels,
+        probe_json: metadata.probeJson,
+        imported_at: Date.now(),
+      }
+      const mediaFile = await insertMediaFile(mediaFileInput)
 
-    // 3. Patch store
-    addMediaFile(mediaFile)
+      // 3. Patch store
+      addMediaFile(mediaFile)
+    } catch (err) {
+      // SQLite insert failed — clean up the OPFS file we already wrote
+      const dirPath = this.opfsPath.split('/').slice(0, -1).join('/')
+      try {
+        await deleteDirectory(dirPath)
+      } catch {
+        // best-effort cleanup
+      }
+      this.mediaFileId = null
+      this.opfsPath = null
+      throw err
+    }
   }
 
   async undo(): Promise<void> {
