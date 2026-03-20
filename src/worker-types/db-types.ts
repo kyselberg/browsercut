@@ -1,6 +1,6 @@
 export type DbRow = Record<string, unknown>
 
-export interface DbWorkerMessage {
-  type: 'ready' | 'lock-failed' | 'error'
-  message?: string
-}
+export type DbWorkerMessage =
+  | { type: 'ready' }
+  | { type: 'lock-failed' }
+  | { type: 'error'; message: string }

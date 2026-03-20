@@ -77,6 +77,21 @@ export function getDbClient(): DbClient {
     rejectReady = rej
   })
 
+  // Guard against settling the promise more than once.
+  let settled = false
+  const safeResolve = () => {
+    if (!settled) {
+      settled = true
+      resolveReady()
+    }
+  }
+  const safeReject = (err: Error) => {
+    if (!settled) {
+      settled = true
+      rejectReady(err)
+    }
+  }
+
   let _isLockedByOtherTab = false
 
   // Listen for lifecycle messages from the worker.
@@ -84,23 +99,40 @@ export function getDbClient(): DbClient {
     const msg = evt.data
     switch (msg.type) {
       case 'ready':
-        resolveReady()
+        safeResolve()
         break
       case 'lock-failed':
         _isLockedByOtherTab = true
-        rejectReady(new Error('Database is locked by another tab'))
+        safeReject(new Error('Database is locked by another tab'))
         break
       case 'error':
-        rejectReady(new Error(msg.message ?? 'Unknown db-worker error'))
+        safeReject(new Error(msg.message))
         break
     }
   })
 
   const client: DbClient = {
-    exec: (sql, params) => remote.exec(sql, params),
-    run: (sql, params) => remote.run(sql, params),
-    close: () => remote.close(),
-    ping: () => remote.ping(),
+    async exec(sql: string, params?: unknown[]): Promise<Record<string, unknown>[]> {
+      await instance!.waitReady()
+      return remote.exec(sql, params)
+    },
+    async run(sql: string, params?: unknown[]): Promise<number> {
+      await instance!.waitReady()
+      return remote.run(sql, params)
+    },
+    async close(): Promise<void> {
+      await instance!.waitReady()
+      try {
+        await remote.close()
+      } finally {
+        worker.terminate()
+        instance = null
+      }
+    },
+    async ping(): Promise<'pong'> {
+      await instance!.waitReady()
+      return remote.ping()
+    },
 
     get isLockedByOtherTab() {
       return _isLockedByOtherTab

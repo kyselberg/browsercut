@@ -46,11 +46,11 @@ function postMsg(msg: DbWorkerMessage): void {
 // ---------------------------------------------------------------------------
 
 let sqlite3: SQLite.SQLiteAPI
-let db: number
+let db: number | null = null
 
 async function init(): Promise<void> {
   // 1. Request Web Lock — keeps two tabs from concurrently writing.
-  const lockAvailable = await new Promise<boolean>((resolve) => {
+  const lockAvailable = await new Promise<boolean>((resolve, reject) => {
     navigator.locks.request(
       'browsercut-db',
       { ifAvailable: true },
@@ -67,7 +67,7 @@ async function init(): Promise<void> {
           // intentionally never resolves; lock held until worker terminates
         })
       },
-    )
+    ).catch(reject)
   })
 
   if (!lockAvailable) {
@@ -103,7 +103,7 @@ const service: DbWorkerService = {
     if (params && params.length > 0) {
       // Use execWithParams for parameterised queries.
       const result = await sqlite3.execWithParams(
-        db,
+        db!,
         sql,
         params as SQLite.SQLiteCompatibleType[],
       )
@@ -116,7 +116,7 @@ const service: DbWorkerService = {
       })
     } else {
       // No params — use the simpler exec with callback.
-      await sqlite3.exec(db, sql, (row, columns) => {
+      await sqlite3.exec(db!, sql, (row, columns) => {
         const obj: Record<string, unknown> = {}
         columns.forEach((col, i) => {
           obj[col] = row[i]
@@ -129,12 +129,16 @@ const service: DbWorkerService = {
   },
 
   async run(sql: string, params?: unknown[]): Promise<number> {
-    await sqlite3.run(db, sql, params as SQLite.SQLiteCompatibleType[] | undefined)
-    return sqlite3.changes(db)
+    await sqlite3.run(db!, sql, params as SQLite.SQLiteCompatibleType[] | undefined)
+    return sqlite3.changes(db!)
   },
 
   async close(): Promise<void> {
-    await sqlite3.close(db)
+    if (db !== null) {
+      await sqlite3.close(db)
+      db = null
+    }
+    self.close() // terminate this worker
   },
 
   async ping(): Promise<'pong'> {
