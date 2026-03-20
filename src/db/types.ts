@@ -95,7 +95,7 @@ export function fromRow<T>(row: Record<string, unknown>, boolFields: string[]): 
   const result: Record<string, unknown> = { ...row }
   for (const field of boolFields) {
     if (field in result) {
-      result[field] = result[field] !== 0
+      result[field] = result[field] === 1
     }
   }
   return result as T

@@ -3,6 +3,11 @@ import { fromRow, type Clip } from '../types'
 
 const BOOL_FIELDS: string[] = []
 
+const ALLOWED_CLIP_UPDATE_FIELDS = new Set([
+  'media_file_id', 'clip_type', 'position_us', 'duration_us',
+  'source_start_us', 'source_end_us', 'name', 'volume', 'opacity', 'text_props',
+])
+
 function rowToClip(row: Record<string, unknown>): Clip {
   return fromRow<Clip>(row, BOOL_FIELDS)
 }
@@ -67,11 +72,13 @@ export async function listClipsAtTime(projectId: string, timeUs: number): Promis
 }
 
 export async function updateClip(id: string, updates: Partial<Clip>): Promise<void> {
-  const fields = Object.keys(updates) as (keyof typeof updates)[]
+  const fields = Object.keys(updates).filter(f => ALLOWED_CLIP_UPDATE_FIELDS.has(f))
   if (fields.length === 0) return
+  const unknownKeys = Object.keys(updates).filter(f => !ALLOWED_CLIP_UPDATE_FIELDS.has(f))
+  if (unknownKeys.length > 0) throw new Error(`updateClip: unknown fields: ${unknownKeys.join(', ')}`)
 
   const setClauses = fields.map((f) => `${f} = ?`).join(', ')
-  const values = fields.map((f) => updates[f])
+  const values = fields.map((f) => updates[f as keyof typeof updates])
 
   await mutate(`UPDATE clips SET ${setClauses} WHERE id = ?`, [...values, id])
 }

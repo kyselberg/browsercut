@@ -107,6 +107,29 @@ CREATE INDEX IF NOT EXISTS idx_thumbnails_media ON thumbnails(media_file_id, tim
 // ---------------------------------------------------------------------------
 
 /**
+ * Run a single migration SQL string, splitting on semicolons so that each
+ * statement is executed individually within a transaction.
+ */
+async function runMigration(sql: string): Promise<void> {
+  const client = getDbClient()
+  const statements = sql
+    .split(';')
+    .map(s => s.trim())
+    .filter(s => s.length > 0 && !s.startsWith('--'))
+
+  await client.run('BEGIN')
+  try {
+    for (const stmt of statements) {
+      await client.run(stmt)
+    }
+    await client.run('COMMIT')
+  } catch (err) {
+    await client.run('ROLLBACK')
+    throw err
+  }
+}
+
+/**
  * Run all pending migrations in order.
  * Migrations are tracked in a `_migrations` table.
  * Each migration runs exactly once.
@@ -130,18 +153,10 @@ export async function runMigrations(): Promise<void> {
   for (const migration of MIGRATIONS) {
     if (appliedIds.has(migration.id)) continue
 
-    // Wrap each migration in a transaction.
-    await client.run('BEGIN')
-    try {
-      await client.run(migration.sql)
-      await client.run(`INSERT INTO _migrations (id, applied_at) VALUES (?, ?)`, [
-        migration.id,
-        Date.now(),
-      ])
-      await client.run('COMMIT')
-    } catch (err) {
-      await client.run('ROLLBACK')
-      throw err
-    }
+    await runMigration(migration.sql)
+    await client.run(`INSERT INTO _migrations (id, applied_at) VALUES (?, ?)`, [
+      migration.id,
+      Date.now(),
+    ])
   }
 }

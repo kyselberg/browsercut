@@ -3,6 +3,10 @@ import { fromRow, type Project } from '../types'
 
 const BOOL_FIELDS: string[] = []
 
+const ALLOWED_PROJECT_UPDATE_FIELDS = new Set([
+  'name', 'resolution_w', 'resolution_h', 'fps_num', 'fps_den', 'sample_rate', 'bg_color',
+])
+
 function rowToProject(row: Record<string, unknown>): Project {
   return fromRow<Project>(row, BOOL_FIELDS)
 }
@@ -57,18 +61,20 @@ export async function listProjects(): Promise<Project[]> {
 
 export async function updateProject(
   id: string,
-  updates: Partial<Omit<Project, 'id' | 'created_at'>>,
+  updates: Partial<Omit<Project, 'id' | 'created_at' | 'updated_at'>>,
 ): Promise<void> {
-  const fields = Object.keys(updates) as (keyof typeof updates)[]
+  const fields = Object.keys(updates).filter(f => ALLOWED_PROJECT_UPDATE_FIELDS.has(f))
   if (fields.length === 0) return
+  const unknownKeys = Object.keys(updates).filter(f => !ALLOWED_PROJECT_UPDATE_FIELDS.has(f))
+  if (unknownKeys.length > 0) throw new Error(`updateProject: unknown fields: ${unknownKeys.join(', ')}`)
 
   const setClauses = fields.map((f) => `${f} = ?`).join(', ')
-  const values = fields.map((f) => updates[f])
+  const values = [...fields.map(f => updates[f as keyof typeof updates]), Date.now(), id]
 
   // Always update updated_at
   await mutate(
     `UPDATE projects SET ${setClauses}, updated_at = ? WHERE id = ?`,
-    [...values, Date.now(), id],
+    values,
   )
 }
 

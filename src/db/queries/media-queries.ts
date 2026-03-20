@@ -3,6 +3,14 @@ import { fromRow, type MediaFile } from '../types'
 
 const BOOL_FIELDS = ['has_waveform', 'has_thumbnails']
 
+const ALLOWED_MEDIA_UPDATE_FIELDS = new Set([
+  'filename', 'opfs_path', 'mime_type', 'file_size', 'duration_us', 'width', 'height',
+  'fps_num', 'fps_den', 'video_codec', 'audio_codec', 'sample_rate', 'channels',
+  'has_waveform', 'has_thumbnails', 'probe_json', 'imported_at',
+])
+
+const MEDIA_BOOL_FIELDS = new Set(['has_waveform', 'has_thumbnails'])
+
 function rowToMediaFile(row: Record<string, unknown>): MediaFile {
   return fromRow<MediaFile>(row, BOOL_FIELDS)
 }
@@ -68,14 +76,16 @@ export async function updateMediaFile(
   id: string,
   updates: Partial<MediaFile>,
 ): Promise<void> {
-  const fields = Object.keys(updates) as (keyof typeof updates)[]
+  const fields = Object.keys(updates).filter(f => ALLOWED_MEDIA_UPDATE_FIELDS.has(f))
   if (fields.length === 0) return
+  const unknownKeys = Object.keys(updates).filter(f => !ALLOWED_MEDIA_UPDATE_FIELDS.has(f))
+  if (unknownKeys.length > 0) throw new Error(`updateMediaFile: unknown fields: ${unknownKeys.join(', ')}`)
 
   // SQLite stores booleans as integers; coerce boolean values
   const rawUpdates: Record<string, unknown> = {}
   for (const field of fields) {
-    const val = updates[field]
-    rawUpdates[field] = typeof val === 'boolean' ? (val ? 1 : 0) : val
+    const val = updates[field as keyof typeof updates]
+    rawUpdates[field] = MEDIA_BOOL_FIELDS.has(field) ? (val ? 1 : 0) : val
   }
 
   const setClauses = fields.map((f) => `${f} = ?`).join(', ')
