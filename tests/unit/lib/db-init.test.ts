@@ -74,7 +74,8 @@ describe('initializeDatabase()', () => {
     expect(mockSetIsDbInitializing).toHaveBeenCalledWith(true)
     expect(mockSetDbInitError).toHaveBeenCalledWith(null)
     expect(mockSetIsDbInitializing).toHaveBeenLastCalledWith(false)
-    expect(mockSetIsDbLockedByOtherTab).not.toHaveBeenCalled()
+    expect(mockSetIsDbLockedByOtherTab).toHaveBeenCalledWith(false)
+    expect(mockSetIsDbLockedByOtherTab).not.toHaveBeenCalledWith(true)
   })
 
   it('runs migrations on successful init', async () => {
@@ -93,12 +94,24 @@ describe('initializeDatabase()', () => {
 
     await initializeDatabase()
 
-    // The lock-failed path: catch block fires, sets dbInitError
+    // The lock-failed path: catch block checks isLockedByOtherTab and sets the flag
+    expect(mockSetIsDbLockedByOtherTab).toHaveBeenCalledWith(true)
+    // setDbInitError must NOT be called — the locked-tab path returns early
+    expect(mockSetDbInitError).not.toHaveBeenCalledWith('Database is locked by another tab')
     // isDbInitializing stays true (never set to false)
-    expect(mockSetIsDbInitializing).toHaveBeenCalledWith(true)
-    // The error message is set from the caught error
+    const calls = mockSetIsDbInitializing.mock.calls.map(c => c[0])
+    expect(calls).not.toContain(false)
+  })
+
+  it('sets dbInitError when waitReady rejects and isLockedByOtherTab is false', async () => {
+    _isLockedByOtherTab = false
+    mockWaitReady.mockRejectedValue(new Error('Database is locked by another tab'))
+
+    await initializeDatabase()
+
     expect(mockSetDbInitError).toHaveBeenCalledWith('Database is locked by another tab')
-    // isDbInitializing is NOT set to false
+    expect(mockSetIsDbLockedByOtherTab).not.toHaveBeenCalledWith(true)
+    // isDbInitializing stays true (never set to false)
     const calls = mockSetIsDbInitializing.mock.calls.map(c => c[0])
     expect(calls).not.toContain(false)
   })

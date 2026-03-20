@@ -7,7 +7,7 @@ import { initializeDatabase } from './lib/db-init'
 
 const App: Component = () => {
   onMount(() => {
-    initializeDatabase()
+    void initializeDatabase()
   })
 
   return (
