@@ -26,22 +26,34 @@ export { projectStore }
 /**
  * Load a project from SQLite into the store.
  * Fetches project, tracks, all clips, and media files.
+ * Throws if project not found or data loading fails.
+ * Partial state is not set on failure.
  */
 export async function loadProject(projectId: string): Promise<void> {
-  const [project, tracks, mediaFiles] = await Promise.all([
-    getProject(projectId),
-    listTracks(projectId),
-    listMediaFiles(projectId),
-  ])
+  try {
+    const [project, tracks, mediaFiles] = await Promise.all([
+      getProject(projectId),
+      listTracks(projectId),
+      listMediaFiles(projectId),
+    ])
 
-  // Fetch clips for each track in parallel
-  const clipArrays = await Promise.all(tracks.map(t => listClips(t.id)))
-  const clips: Record<string, Clip[]> = {}
-  tracks.forEach((track, i) => {
-    clips[track.id] = clipArrays[i]
-  })
+    // Null check for project
+    if (!project) {
+      throw new Error(`Project not found: ${projectId}`)
+    }
 
-  setProjectStore({ project, tracks, clips, mediaFiles })
+    // Fetch clips for each track in parallel
+    const clipArrays = await Promise.all(tracks.map(t => listClips(t.id)))
+    const clips: Record<string, Clip[]> = {}
+    tracks.forEach((track, i) => {
+      clips[track.id] = clipArrays[i]
+    })
+
+    setProjectStore({ project, tracks, clips, mediaFiles })
+  } catch (err) {
+    // Don't partially update the store — rethrow for caller to handle
+    throw err
+  }
 }
 
 /**

@@ -372,9 +372,18 @@ describe('loadProject', () => {
     expect(projectStore.mediaFiles[0].id).toBe('media_1')
   })
 
-  it('calls getProject with the given project id', async () => {
+  it('throws error if project is not found', async () => {
     mockGetProject.mockResolvedValue(null)
     mockListTracks.mockResolvedValue([])
+    mockListMediaFiles.mockResolvedValue([])
+
+    await expect(loadProject('proj_42')).rejects.toThrow('Project not found: proj_42')
+  })
+
+  it('calls getProject with the given project id', async () => {
+    mockGetProject.mockResolvedValue(makeProject({ id: 'proj_42' }))
+    mockListTracks.mockResolvedValue([])
+    mockListClips.mockResolvedValue([])
     mockListMediaFiles.mockResolvedValue([])
 
     await loadProject('proj_42')
