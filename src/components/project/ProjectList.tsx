@@ -16,9 +16,16 @@ function formatDate(ts: number): string {
 
 export const ProjectList: Component = () => {
   const [projects, { refetch }] = createResource(() => listProjects())
+  const [isCreatingForm, setIsCreatingForm] = createSignal(false)
   const [isCreating, setIsCreating] = createSignal(false)
+  const [deletingId, setDeletingId] = createSignal<string | null>(null)
   const [newProjectName, setNewProjectName] = createSignal('')
   const [error, setError] = createSignal<string | null>(null)
+
+  const showError = (msg: string) => {
+    setError(msg)
+    setTimeout(() => setError(null), 5000)
+  }
 
   const handleOpenProject = async (projectId: string) => {
     setError(null)
@@ -27,37 +34,44 @@ export const ProjectList: Component = () => {
       setCurrentProjectId(projectId)
       setCurrentView('editor')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to open project')
+      showError(err instanceof Error ? err.message : 'Failed to open project')
     }
   }
 
   const handleCreateProject = async () => {
     const name = newProjectName().trim()
-    if (!name) return
+    if (!name || isCreating()) return
     setError(null)
+    setIsCreating(true)
     try {
       await commandHistory.execute(new CreateProjectCommand(name))
       // CreateProjectCommand navigates to editor — no need to refetch
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create project')
+      showError(err instanceof Error ? err.message : 'Failed to create project')
+    } finally {
+      setIsCreating(false)
     }
   }
 
   const handleDeleteProject = async (projectId: string, projectName: string) => {
     if (!confirm(`Delete project "${projectName}"? This cannot be undone.`)) return
+    if (deletingId()) return
     setError(null)
+    setDeletingId(projectId)
     try {
       await commandHistory.execute(new DeleteProjectCommand(projectId))
       void refetch()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete project')
+      showError(err instanceof Error ? err.message : 'Failed to delete project')
+    } finally {
+      setDeletingId(null)
     }
   }
 
   const handleNewProjectKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') void handleCreateProject()
     if (e.key === 'Escape') {
-      setIsCreating(false)
+      setIsCreatingForm(false)
       setNewProjectName('')
     }
   }
@@ -71,7 +85,7 @@ export const ProjectList: Component = () => {
           <button
             class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-sm rounded font-medium"
             onClick={() => {
-              setIsCreating(true)
+              setIsCreatingForm(true)
               setNewProjectName('')
             }}
           >
@@ -87,7 +101,7 @@ export const ProjectList: Component = () => {
         </Show>
 
         {/* New project input */}
-        <Show when={isCreating()}>
+        <Show when={isCreatingForm()}>
           <div class="mb-4 flex gap-2">
             <input
               class="flex-1 px-3 py-2 bg-gray-800 border border-gray-600 focus:border-blue-500 rounded text-sm outline-none text-white placeholder-gray-500"
@@ -98,16 +112,16 @@ export const ProjectList: Component = () => {
               autofocus
             />
             <button
-              class="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-sm rounded"
+              class="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-sm rounded disabled:opacity-50 disabled:cursor-not-allowed"
               onClick={() => void handleCreateProject()}
-              disabled={!newProjectName().trim()}
+              disabled={!newProjectName().trim() || isCreating()}
             >
-              Create
+              {isCreating() ? 'Creating...' : 'Create'}
             </button>
             <button
               class="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-sm rounded"
               onClick={() => {
-                setIsCreating(false)
+                setIsCreatingForm(false)
                 setNewProjectName('')
               }}
             >
@@ -149,14 +163,15 @@ export const ProjectList: Component = () => {
 
                     {/* Delete button */}
                     <button
-                      class="opacity-0 group-hover:opacity-100 px-2 py-1 text-xs text-gray-500 hover:text-red-400 hover:bg-red-900/20 rounded transition-all"
+                      class="opacity-0 group-hover:opacity-100 px-2 py-1 text-xs text-gray-500 hover:text-red-400 hover:bg-red-900/20 rounded transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Delete project"
+                      disabled={deletingId() === project.id}
                       onClick={(e) => {
                         e.stopPropagation()
                         void handleDeleteProject(project.id, project.name)
                       }}
                     >
-                      Delete
+                      {deletingId() === project.id ? 'Deleting...' : 'Delete'}
                     </button>
                   </div>
                 )}

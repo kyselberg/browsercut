@@ -4,6 +4,7 @@ import type { Component } from 'solid-js'
 interface Props {
   onFiles: (files: FileList) => void
   accept?: string
+  disabled?: boolean
 }
 
 export const ImportDropzone: Component<Props> = (props) => {
@@ -12,7 +13,7 @@ export const ImportDropzone: Component<Props> = (props) => {
 
   const handleDragOver = (e: DragEvent) => {
     e.preventDefault()
-    setIsDragging(true)
+    if (!props.disabled) setIsDragging(true)
   }
 
   const handleDragLeave = (e: DragEvent) => {
@@ -23,13 +24,14 @@ export const ImportDropzone: Component<Props> = (props) => {
   const handleDrop = (e: DragEvent) => {
     e.preventDefault()
     setIsDragging(false)
+    if (props.disabled) return
     if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
       props.onFiles(e.dataTransfer.files)
     }
   }
 
   const handleClick = () => {
-    inputRef?.click()
+    if (!props.disabled) inputRef?.click()
   }
 
   const handleInputChange = (e: Event) => {
@@ -43,18 +45,20 @@ export const ImportDropzone: Component<Props> = (props) => {
 
   return (
     <div
-      class={`border-2 border-dashed rounded cursor-pointer flex flex-col items-center justify-center gap-1 py-4 px-2 text-center transition-colors ${
-        isDragging()
-          ? 'border-blue-500 bg-blue-900/20 text-blue-400'
-          : 'border-gray-600 hover:border-gray-500 text-gray-500 hover:text-gray-400'
+      class={`border-2 border-dashed rounded flex flex-col items-center justify-center gap-1 py-4 px-2 text-center transition-colors ${
+        props.disabled
+          ? 'border-gray-700 text-gray-600 cursor-not-allowed opacity-60'
+          : isDragging()
+            ? 'border-blue-500 bg-blue-900/20 text-blue-400 cursor-pointer'
+            : 'border-gray-600 hover:border-gray-500 text-gray-500 hover:text-gray-400 cursor-pointer'
       }`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onClick={handleClick}
     >
-      <span class="text-xs">Drop files here</span>
-      <span class="text-xs">or click to browse</span>
+      <span class="text-xs">{props.disabled ? 'Importing...' : 'Drop files here'}</span>
+      <span class="text-xs">{props.disabled ? 'Please wait' : 'or click to browse'}</span>
       <input
         ref={inputRef}
         type="file"

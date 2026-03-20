@@ -1,4 +1,4 @@
-import { For } from 'solid-js'
+import { For, Show, createSignal } from 'solid-js'
 import type { Component } from 'solid-js'
 import { projectStore } from '../../stores/project-store'
 import { commandHistory } from '../../commands/command-history'
@@ -26,11 +26,18 @@ function formatResolution(file: MediaFile): string {
 }
 
 export const MediaLibrary: Component = () => {
-  const handleFiles = (files: FileList) => {
+  const [isImporting, setIsImporting] = createSignal(false)
+
+  const handleFiles = async (files: FileList) => {
     const projectId = currentProjectId()
-    if (!projectId) return
-    for (const file of Array.from(files)) {
-      void commandHistory.execute(new ImportMediaCommand(file, projectId))
+    if (!projectId || isImporting()) return
+    setIsImporting(true)
+    try {
+      for (const file of Array.from(files)) {
+        await commandHistory.execute(new ImportMediaCommand(file, projectId))
+      }
+    } finally {
+      setIsImporting(false)
     }
   }
 
@@ -45,6 +52,9 @@ export const MediaLibrary: Component = () => {
         <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider flex-1">
           Media Library
         </span>
+        <Show when={isImporting()}>
+          <span class="text-xs text-blue-400">Importing...</span>
+        </Show>
       </div>
 
       {/* File list */}
@@ -67,7 +77,7 @@ export const MediaLibrary: Component = () => {
                 </p>
               </div>
               <button
-                class="opacity-0 group-hover:opacity-100 text-gray-500 hover:text-red-400 text-xs px-1 flex-shrink-0 transition-opacity"
+                class="opacity-0 group-hover:opacity-100 text-gray-500 hover:text-red-400 text-xs px-1 shrink-0 transition-opacity"
                 title="Remove from project"
                 onClick={() => handleDelete(file.id)}
               >
@@ -81,8 +91,9 @@ export const MediaLibrary: Component = () => {
       {/* Import dropzone */}
       <div class="p-3 border-t border-gray-700">
         <ImportDropzone
-          onFiles={handleFiles}
+          onFiles={(files) => void handleFiles(files)}
           accept="video/*,audio/*"
+          disabled={isImporting()}
         />
       </div>
     </div>
