@@ -1,0 +1,68 @@
+import { generateId } from '../lib/id'
+import {
+  createTrack as dbCreateTrack,
+  deleteTrack as dbDeleteTrack,
+} from '../db/queries/track-queries'
+import { addTrack, removeTrack, projectStore } from '../stores/project-store'
+import type { Command } from './command'
+import type { Track } from '../db/types'
+
+/**
+ * Add a new track to the project.
+ */
+export class AddTrackCommand implements Command {
+  readonly description: string
+  private trackId: string
+
+  constructor(
+    private readonly projectId: string,
+    private readonly type: 'video' | 'audio',
+    private readonly name: string,
+  ) {
+    this.description = `Add ${type} track`
+    this.trackId = generateId()
+  }
+
+  async execute(): Promise<void> {
+    const track = await dbCreateTrack({
+      id: this.trackId,
+      project_id: this.projectId,
+      type: this.type,
+      name: this.name,
+      muted: false,
+      locked: false,
+      solo: false,
+      volume: 1.0,
+      height_px: 80,
+    })
+    addTrack(track)
+  }
+
+  async undo(): Promise<void> {
+    await dbDeleteTrack(this.trackId)
+    removeTrack(this.trackId)
+  }
+}
+
+/**
+ * Delete a track from the project.
+ */
+export class DeleteTrackCommand implements Command {
+  readonly description = 'Delete track'
+  private deletedTrack: Track | null = null
+
+  constructor(private readonly trackId: string) {}
+
+  async execute(): Promise<void> {
+    // Capture before state
+    this.deletedTrack = projectStore.tracks.find(t => t.id === this.trackId) ?? null
+    await dbDeleteTrack(this.trackId)
+    removeTrack(this.trackId)
+  }
+
+  async undo(): Promise<void> {
+    if (!this.deletedTrack) return
+    await dbCreateTrack(this.deletedTrack)
+    addTrack(this.deletedTrack)
+  }
+}

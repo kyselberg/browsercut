@@ -1,0 +1,76 @@
+import { generateId } from '../lib/id'
+import {
+  createProject as dbCreateProject,
+  updateProject as dbUpdateProject,
+  deleteProject as dbDeleteProject,
+} from '../db/queries/project-queries'
+import { clearProject, patchProject, projectStore } from '../stores/project-store'
+import { setCurrentProjectId, setCurrentView } from '../stores/ui-store'
+import type { Command } from './command'
+import type { Project } from '../db/types'
+
+/**
+ * Create a new project and navigate to the editor.
+ */
+export class CreateProjectCommand implements Command {
+  readonly description = 'Create project'
+  private projectId: string
+
+  constructor(private readonly name: string) {
+    this.projectId = generateId()
+  }
+
+  async execute(): Promise<void> {
+    const project = await dbCreateProject({
+      id: this.projectId,
+      name: this.name,
+      resolution_w: 1920,
+      resolution_h: 1080,
+      fps_num: 30,
+      fps_den: 1,
+      sample_rate: 48000,
+      bg_color: '#000000',
+    })
+    clearProject()
+    patchProject(project)
+    setCurrentProjectId(this.projectId)
+    setCurrentView('editor')
+  }
+
+  async undo(): Promise<void> {
+    await dbDeleteProject(this.projectId)
+    clearProject()
+    setCurrentProjectId(null)
+    setCurrentView('projects')
+  }
+}
+
+/**
+ * Update project settings.
+ */
+export class UpdateProjectSettingsCommand implements Command {
+  readonly description = 'Update project settings'
+  private previousValues: Partial<Project> = {}
+
+  constructor(
+    private readonly projectId: string,
+    private readonly updates: Partial<Omit<Project, 'id' | 'created_at' | 'updated_at'>>,
+  ) {}
+
+  async execute(): Promise<void> {
+    // Capture before state
+    const current = projectStore.project
+    if (current) {
+      this.previousValues = Object.fromEntries(
+        Object.keys(this.updates).map(k => [k, current[k as keyof Project]]),
+      ) as Partial<Project>
+    }
+    await dbUpdateProject(this.projectId, this.updates)
+    patchProject(this.updates)
+  }
+
+  async undo(): Promise<void> {
+    await dbUpdateProject(this.projectId, this.previousValues as Partial<Omit<Project, 'id' | 'created_at' | 'updated_at'>>)
+    patchProject(this.previousValues)
+  }
+}
