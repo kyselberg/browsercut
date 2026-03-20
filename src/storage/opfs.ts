@@ -4,6 +4,12 @@
  * All heavy work happens on the main thread; workers may use sync handles separately.
  */
 
+function assertOPFSAvailable(): void {
+  if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) {
+    throw new Error('OPFS is not available in this environment. Requires Chrome 86+ or Firefox 111+.')
+  }
+}
+
 /**
  * Navigate to (and optionally create) a directory handle from a path segment array.
  * @param segments - Directory path segments (excluding the filename)
@@ -13,6 +19,7 @@ async function getDirectoryHandle(
   segments: string[],
   create: boolean
 ): Promise<FileSystemDirectoryHandle> {
+  assertOPFSAvailable()
   const root = await navigator.storage.getDirectory()
   let current = root
   for (const segment of segments) {
@@ -35,6 +42,8 @@ function splitPath(path: string): string[] {
  * Creates intermediate directories automatically.
  * @param path - Path like 'projects/abc123/media/video.mp4'
  * @param data - Data to write (ArrayBuffer, Blob, or Uint8Array)
+ * NOTE: Not safe for concurrent writes to the same path. Callers are responsible
+ * for ensuring writes to the same file are serialized.
  */
 export async function writeFile(
   path: string,
@@ -86,6 +95,8 @@ export async function deleteFile(path: string): Promise<void> {
     await dir.removeEntry(fileName)
   } catch (err) {
     // Swallow NotFoundError (file or parent directory doesn't exist)
+    // TypeMismatchError: a segment in the path refers to a file instead of a directory
+    // (parent path is wrong) — treat as "not found"
     if (err instanceof Error && (err.name === 'NotFoundError' || err.name === 'TypeMismatchError')) {
       return
     }
@@ -148,15 +159,17 @@ export async function exists(path: string): Promise<boolean> {
   const segments = splitPath(path)
   if (segments.length === 0) return false
 
-  const fileName = segments[segments.length - 1]
-  const dirSegments = segments.slice(0, -1)
-
   try {
+    const dirSegments = segments.slice(0, -1)
+    const filename = segments[segments.length - 1]
     const dir = await getDirectoryHandle(dirSegments, false)
-    await dir.getFileHandle(fileName, { create: false })
+    await dir.getFileHandle(filename, { create: false })
     return true
-  } catch {
-    return false
+  } catch (err) {
+    if (err instanceof Error && (err.name === 'NotFoundError' || err.name === 'TypeMismatchError')) {
+      return false
+    }
+    throw err // re-throw unexpected errors
   }
 }
 
